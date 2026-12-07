@@ -6,6 +6,7 @@
 // AlexMX - Alexander Maksimchuk
 //-----------------------------------------------------------------------------
 #include "stdafx.h"
+#include "../xrCore/loading_window_messages.h"
 #include "igame_level.h"
 #include "igame_persistent.h"
 
@@ -1600,6 +1601,7 @@ PROTECT_API void CApplication::LoadDraw()
 	PROF_EVENT();
 
 	if (g_appLoaded) return;
+	service_loading_window_messages();
 	Device.dwFrame += 1;
 
 

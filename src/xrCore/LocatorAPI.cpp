@@ -16,6 +16,7 @@
 #include "FS_internal.h"
 #include "stream_reader.h"
 #include "file_stream_reader.h"
+#include "loading_window_messages.h"
 
 const u32 BIG_FILE_READER_WINDOW_SIZE = 1024 * 1024;
 
@@ -402,6 +403,7 @@ void CLocatorAPI::LoadArchive(archive& A, LPCSTR entrypoint)
 	RStringVec fv;
 	while (!hdr->eof())
 	{
+		service_loading_window_messages();
 		string_path name, full;
 		string1024 buffer_start;
 		u16 buffer_size = hdr->r_u16();
@@ -615,6 +617,7 @@ bool CLocatorAPI::Recurse(const char* path)
 	intptr_t done = handle;
 	while (done != -1)
 	{
+		service_loading_window_messages();
 		string1024 fullPath;
 		bool ignore = false;
 		if (m_Flags.test(flNeedCheck))
