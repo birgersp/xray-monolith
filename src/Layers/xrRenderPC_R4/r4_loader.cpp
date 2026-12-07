@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../xrCore/loading_window_messages.h"
 #include "r4.h"
 #include "../xrRender/ResourceManager.h"
 #include "../xrRender/fbasicvisual.h"
@@ -293,6 +294,7 @@ void CRender::LoadVisuals(IReader* fs)
 
 	while ((chunk = fs->open_chunk(index)) != 0)
 	{
+		service_loading_window_messages();
 		chunk->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
 		V = Models->Instance_Create(H.type);
 		V->Load(0, chunk, 0);

@@ -8,6 +8,7 @@
 
 #include "stdafx.h"
 #include "alife_object_registry.h"
+#include "../xrCore/loading_window_messages.h"
 #include "ai_debug.h"
 
 CALifeObjectRegistry::CALifeObjectRegistry(LPCSTR section)
@@ -143,6 +144,7 @@ void CALifeObjectRegistry::load(IReader& file_stream)
 	u32 count = file_stream.r_u32();
 	for (u32 I = 0; I < count; ++I)
 	{
+		service_loading_window_messages();
 		CSE_ALifeDynamicObject* tpSE_Abstract = get_object(file_stream);
 		if (!tpSE_Abstract)
 			continue;
