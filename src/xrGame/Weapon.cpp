@@ -1449,6 +1449,39 @@ void CWeapon::UpdatePosition(const Fmatrix& trans)
 	VERIFY(!fis_zero(DET(renderable.xform)));
 }
 
+bool CWeapon::CancelFirstInspection()
+{
+	constexpr char inspection_module[] = "grok_doom_weapons_inspect";
+	auto& script_engine = ai().script_engine();
+	if (!script_engine.namespace_loaded(inspection_module))
+		return false;
+
+	luabind::object inspection = luabind::get_globals(script_engine.lua())[inspection_module];
+	const luabind::object running = inspection["block_repeat"];
+	const luabind::object inspected_id = inspection["current_wpn_id"];
+	if (running.type() != LUA_TBOOLEAN || !luabind::object_cast<bool>(running) || inspected_id.type() != LUA_TNUMBER)
+		return false;
+
+	luabind::functor<void> remove_time_event;
+	if (!script_engine.functor("_G.RemoveTimeEvent", remove_time_event))
+		return false;
+
+	// The timer would reset whichever weapon is active when it runs.
+	// Clear it even if the player has already switched weapons.
+	remove_time_event("grok_inspect", "restore");
+	inspection["block_repeat"] = false;
+
+	const char* motion = m_current_motion.c_str();
+	if (luabind::object_cast<u16>(inspected_id) != ID() || !m_bStopAtEndAnimIsRunning ||
+		m_startedMotionState != eIdle || GetNextState() != GetState() || !motion ||
+		(xr_strcmp(motion, "anm_bore") && xr_strcmp(motion, "anm_bore_w_gl") && xr_strcmp(motion, "anm_bore_g")))
+		return false;
+
+	StopCurrentAnimWithoutCallback();
+	SwitchState(eIdle);
+	return true;
+}
+
 BOOL interruptFireOnAimToggle = FALSE;
 bool CWeapon::Action(u16 cmd, u32 flags)
 {
