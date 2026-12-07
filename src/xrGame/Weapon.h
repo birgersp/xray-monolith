@@ -223,6 +223,7 @@ protected:
 public:
 	void signal_HideComplete();
 	virtual bool Action(u16 cmd, u32 flags);
+	bool CancelFirstInspection();
 
 	enum EWeaponStates
 	{
