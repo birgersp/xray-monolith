@@ -173,6 +173,11 @@ private:
 
 public:
 	typedef allocator allocator_type;
+	using typename inherited::const_iterator;
+	using typename inherited::const_reference;
+	using typename inherited::iterator;
+	using typename inherited::reference;
+	using typename inherited::size_type;
 
 public:
 	xr_vector() : inherited()
