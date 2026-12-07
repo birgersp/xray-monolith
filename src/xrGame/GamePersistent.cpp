@@ -10,6 +10,7 @@
 #include "UICursor.h"
 #include "game_base_space.h"
 #include "level.h"
+#include "saved_game_wrapper.h"
 #include "stalker_animation_data_storage.h"
 #include "stalker_velocity_holder.h"
 
@@ -111,6 +112,7 @@ CGamePersistent::CGamePersistent(void)
 
 CGamePersistent::~CGamePersistent(void)
 {
+	CSavedGameWrapper::discard_cached_payload();
 	FS.r_close(pDemoFile);
 	Device.seqFrame.Remove(this);
 	Engine.Event.Handler_Detach(eDemoStart, this);
