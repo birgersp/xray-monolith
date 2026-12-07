@@ -19,6 +19,56 @@
 
 extern LPCSTR alife_section;
 
+namespace
+{
+	struct SavePreviewCache
+	{
+		std::vector<u8> compressed;
+		std::shared_ptr<CSavedGameWrapper::Payload> decoded;
+	};
+
+	thread_local SavePreviewCache preview_cache;
+	constexpr size_t preview_cache_limit = 64 * 1024 * 1024;
+}
+
+void CSavedGameWrapper::discard_cached_payload()
+{
+	preview_cache = {};
+}
+
+std::shared_ptr<CSavedGameWrapper::Payload> CSavedGameWrapper::read_payload(
+	IReader& stream, bool keep_for_load)
+{
+	const u32 size = stream.r_u32();
+	R_ASSERT2(size && size <= INT_MAX, "Invalid decompressed save size");
+	const auto compressed = static_cast<const u8*>(stream.pointer());
+	const auto length = static_cast<size_t>(stream.elapsed());
+
+	// The file may have been overwritten since the preview. Match its payload
+	// byte for byte before using the decoded copy.
+	if (preview_cache.decoded && preview_cache.decoded->size == size &&
+		preview_cache.compressed.size() == length &&
+		std::memcmp(preview_cache.compressed.data(), compressed, length) == 0)
+	{
+		auto result = preview_cache.decoded;
+		if (!keep_for_load)
+			discard_cached_payload();
+		return result;
+	}
+
+	discard_cached_payload();
+	auto result = std::make_shared<Payload>();
+	result->data.reset(new u8[size]);
+	result->size = size;
+	rtc_decompress(result->data.get(), size, compressed, static_cast<u32>(length));
+	if (keep_for_load && length + size <= preview_cache_limit)
+	{
+		preview_cache.compressed.assign(compressed, compressed + length);
+		preview_cache.decoded = result;
+	}
+	return result;
+}
+
 LPCSTR CSavedGameWrapper::saved_game_full_name(LPCSTR saved_game_name, string_path& result)
 {
 	string_path temp;
@@ -35,7 +85,7 @@ bool CSavedGameWrapper::saved_game_exist(LPCSTR saved_game_name)
 
 bool CSavedGameWrapper::valid_saved_game(IReader& stream)
 {
-	if (stream.length() < 8)
+	if (stream.length() <= 3 * sizeof(u32))
 		return (false);
 
 	if (stream.r_u32() != u32(-1))
@@ -54,12 +104,14 @@ bool CSavedGameWrapper::valid_saved_game(LPCSTR saved_game_name)
 		return (false);
 
 	IReader* stream = FS.r_open(file_name);
+	if (!stream)
+		return false;
 	bool result = valid_saved_game(*stream);
 	FS.r_close(stream);
 	return (result);
 }
 
-CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
+CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name, bool keep_for_load)
 {
 	string_path file_name;
 	saved_game_full_name(saved_game_name, file_name);
@@ -77,12 +129,10 @@ CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
 		return;
 	}
 
-	u32 source_count = stream->r_u32();
-	void* source_data = xr_malloc(source_count);
-	rtc_decompress(source_data, source_count, stream->pointer(), stream->length() - 3 * sizeof(u32));
+	auto payload = read_payload(*stream, keep_for_load);
 	FS.r_close(stream);
 
-	IReader reader(source_data, source_count);
+	IReader reader(payload->data.get(), static_cast<int>(payload->size));
 
 	{
 		CALifeTimeManager time_manager(alife_section);
@@ -169,6 +219,4 @@ CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name)
 			FS.r_close(spawn);
 		F_entity_Destroy(object);
 	}
-
-	xr_free(source_data);
 }
