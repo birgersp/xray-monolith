@@ -537,7 +537,13 @@ bool CLocatorAPI::load_all_unloaded_archives()
 }
 
 
-void CLocatorAPI::ProcessOne(LPCSTR path, const _finddata_t& entry)
+struct CLocatorAPI::StartupScan
+{
+	xr_unordered_map<std::string, bool> directories;
+	size_t skipped = 0;
+};
+
+void CLocatorAPI::ProcessOne(LPCSTR path, const _finddata_t& entry, StartupScan* startup)
 {
 	string_path N;
 	xr_strcpy(N, sizeof(N), path);
@@ -553,12 +559,18 @@ void CLocatorAPI::ProcessOne(LPCSTR path, const _finddata_t& entry)
 		if (0 == xr_strcmp(entry.name, "..")) return;
 		xr_strcat(N, "\\");
 		Register(N, 0xffffffff, 0, 0, entry.size, entry.size, (u32)entry.time_write);
-		Recurse(N);
+		Recurse(N, startup);
 	}
 	else
 	{
 		if (strext(N) && (0 == strncmp(strext(N), ".db", 3) || 0 == strncmp(strext(N), ".xdb", 4)))
+		{
+			const auto archive_count = m_archives.size();
 			ProcessArchive(N);
+			// A new archive can replace entries anywhere in the filesystem.
+			if (startup && m_archives.size() != archive_count)
+				startup->directories.clear();
+		}
 		else
 			Register(N, 0xffffffff, 0, 0, entry.size, entry.size, (u32)entry.time_write);
 	}
@@ -598,8 +610,20 @@ bool ignore_path(const char* _path)
 		return true;
 }
 
-bool CLocatorAPI::Recurse(const char* path)
+bool CLocatorAPI::Recurse(const char* path, StartupScan* startup)
 {
+	const auto archive_count = m_archives.size();
+	if (startup)
+	{
+		const auto scanned = startup->directories.find(path);
+		if (scanned != startup->directories.end() && (bNoRecurse || scanned->second))
+		{
+			if (*path)
+				Register(path, 0xffffffff, 0, 0, 0, 0, 0);
+			++startup->skipped;
+			return true;
+		}
+	}
 	string_path scanPath;
 	xr_strcpy(scanPath, sizeof(scanPath), path);
 	xr_strcat(scanPath, ".xrignore");
@@ -640,12 +664,14 @@ bool CLocatorAPI::Recurse(const char* path)
 	{
 		std::sort(rec_files.begin() + oldSize, rec_files.end(), pred_str_ff);
 		for (size_t i = oldSize; i < newSize; i++)
-			ProcessOne(path, rec_files[i]);
+			ProcessOne(path, rec_files[i], startup);
 		rec_files.erase(rec_files.begin() + oldSize, rec_files.end());
 	}
 	// insert self
 	if (path && path[0] != 0)
 		Register(path, 0xffffffff, 0, 0, 0, 0, 0);
+	if (startup && m_archives.size() == archive_count)
+		startup->directories[path] = !bNoRecurse;
 	return true;
 }
 
@@ -783,6 +809,7 @@ void CLocatorAPI::_initialize(u32 flags, LPCSTR target_folder, LPCSTR fs_name)
 		const char *lp_add, *lp_def, *lp_capt;
 		string16 b_v;
 		string4096 temp;
+		StartupScan startup;
 
 		while (!pFSltx->eof())
 		{
@@ -832,7 +859,7 @@ void CLocatorAPI::_initialize(u32 flags, LPCSTR target_folder, LPCSTR fs_name)
 
 			FS_Path* P = new FS_Path((p_it != pathes.end()) ? p_it->second->m_Path : root, lp_add, lp_def, lp_capt, fl);
 			bNoRecurse = !(fl & FS_Path::flRecurse);
-			Recurse(P->m_Path);
+			Recurse(P->m_Path, &startup);
 			auto I = pathes.insert(std::make_pair(xr_strdup(id), P));
 #ifndef DEBUG
 			m_Flags.set(flCacheFiles, FALSE);
@@ -841,6 +868,7 @@ void CLocatorAPI::_initialize(u32 flags, LPCSTR target_folder, LPCSTR fs_name)
 			//CHECK_OR_EXIT		(I.second,"The file 'fsgame.ltx' is corrupted (it contains duplicated lines).\nPlease reinstall the game or fix the problem manually.");
 		}
 		r_close(pFSltx);
+		Msg("FS: skipped %zu repeated startup directory scans", startup.skipped);
 		R_ASSERT(path_exist("$app_data_root$"));
 	};
 
