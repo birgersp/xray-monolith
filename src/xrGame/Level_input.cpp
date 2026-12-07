@@ -18,6 +18,7 @@
 #include "actor.h"
 #include "huditem.h"
 #include "UIGameCustom.h"
+#include "MainMenu.h"
 #include "UI/UIDialogWnd.h"
 #include "../xrEngine/xr_input.h"
 #include "saved_game_wrapper.h"
@@ -157,6 +158,46 @@ extern bool g_block_all_except_movement;
 
 extern string_path g_last_saved_game;
 
+static bool cancel_fdda_item_animation()
+{
+    auto& script_engine = ai().script_engine();
+    if (!script_engine.namespace_loaded("lam2"))
+        return false;
+
+    luabind::functor<luabind::object> get_action;
+    luabind::functor<void> stop_actions;
+    if (!script_engine.functor("lam2.get_current_action", get_action) ||
+        !script_engine.functor("lam2.stop_all_actions", stop_actions))
+        return false;
+
+    luabind::object action = get_action();
+    if (!action || action.type() != LUA_TTABLE)
+        return false;
+
+    const luabind::object name = action["name"];
+    const luabind::object motion = action["anm"];
+    const luabind::object can_skip = action["can_skip"];
+    constexpr char item_animation_prefix[] = "fdda_anim_";
+    if (name.type() != LUA_TSTRING || motion.type() != LUA_TSTRING ||
+        can_skip.type() != LUA_TBOOLEAN ||
+        std::strncmp(luabind::object_cast<LPCSTR>(name), item_animation_prefix, sizeof(item_animation_prefix) - 1) != 0)
+        return false;
+
+    if (!luabind::object_cast<bool>(can_skip))
+    {
+        const luabind::object consumed = action["is_consumed"];
+        if (consumed.type() != LUA_TBOOLEAN || !luabind::object_cast<bool>(consumed))
+            return false;
+
+        // FDDA only disables skipping at this point to prevent a refund.
+        // Its skip callback leaves already consumed items consumed.
+        action["can_skip"] = true;
+    }
+
+    stop_actions();
+    return true;
+}
+
 void CLevel::IR_OnKeyboardPress(int key)
 {
 	if (Device.dwPrecacheFrame)
@@ -183,6 +224,12 @@ void CLevel::IR_OnKeyboardPress(int key)
         Device.imgui().Show(false);
         return;
     }
+
+    if (_curr == kWPN_FIRE && bReady && !Device.Paused() && !g_bDisableAllInput &&
+        !Device.imgui().is_input() && b_ui_exist && !CurrentGameUI()->TopInputReceiver() &&
+        (!MainMenu() || !MainMenu()->IsActive()) && game && IsGameTypeSingle() &&
+        g_actor && CurrentEntity() == g_actor && g_actor->g_Alive() && cancel_fdda_item_animation())
+        return;
 
     ::luabind::functor<bool> funct;
     if (ai().script_engine().functor("level_input.on_key_press", funct))
