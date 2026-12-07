@@ -10,6 +10,22 @@ Each patch has its own branch based on `gamma-engine-build-compat` (`22e626c`). 
 | `patch/cancel-item-animations` | `2de1a23` | A Fire press cancels an active FDDA consumable animation, including smoking. A second press can fire. Canceling after consumption keeps the item consumed. | The build containing this patch was played successfully. There is no separate result recorded for canceling a cigarette or checking item consumption. |
 | `patch/cancel-weapon-inspection` | `d4c78ed` | A Fire press ends the first-time weapon inspection and clears its restore timer so it cannot reset the active weapon later. A second press can fire. Audio that already started can finish. | The `patched-inspection` log confirms the new executable started and reached level loading. It ends at an empty `stack trace:` line, so the cause and the Fire behavior are both unverified in-game. A separate Lua test with GAMMA’s scripts confirmed that clearing the timer prevents a reset after switching weapons. |
 
+## Upstream issues
+
+On 2026-12-07, a search of open and closed issues in [the upstream engine tracker](https://github.com/themrdemonized/xray-monolith/issues) found no direct match for any of the five patches.
+
+| Patch | Related report |
+| --- | --- |
+| `patch/loading-window-responsive` | A loading-screen freeze triggered by long Japanese text. The search found no report of GNOME marking the window unresponsive during an otherwise successful load. [Engine #428](https://github.com/themrdemonized/xray-monolith/issues/428) |
+| `patch/faster-startup` | In-game stutter and rendering performance after an engine update. The search found no report of duplicate startup directory scans. [Engine #543](https://github.com/themrdemonized/xray-monolith/issues/543) |
+| `patch/faster-save-load` | An in-session load bug with `mt_scheduler 1`. The search found no report of duplicate save decoding or a request to speed up **Load Last Save**. [Engine #731](https://github.com/themrdemonized/xray-monolith/issues/731) |
+| `patch/cancel-item-animations` | GAMMA’s quick melee animation fails with spawn antifreeze enabled. The search found no request to cancel FDDA consumable animations. [Engine #283](https://github.com/themrdemonized/xray-monolith/issues/283) |
+| `patch/cancel-weapon-inspection` | A level-transition crash report mentions Doom-like weapon inspection in its mod list. The search found no request to cancel the first-time inspection. [Engine #848](https://github.com/themrdemonized/xray-monolith/issues/848) |
+
+A search of the [public GAMMA issue tracker](https://github.com/Grokitach/Stalker_GAMMA/issues) also found no direct match for either animation patch.
+
+## Build with selected patches
+
 For a variant with only some of the fixes, branch from `gamma-engine-build-compat` and cherry-pick the commits you want. Use a separate build directory and launch variant for each build you want to keep. See [the build and launch guide](cross-build/README.md).
 
 ```sh
