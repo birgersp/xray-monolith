@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <memory>
+
 #include "alife_space.h"
 #include "game_graph_space.h"
 #include "script_export_space.h"
@@ -25,11 +27,18 @@ private:
 	float m_actor_health;
 
 public:
-	CSavedGameWrapper(LPCSTR saved_game_name);
+	CSavedGameWrapper(LPCSTR saved_game_name, bool keep_for_load = false);
 	static LPCSTR saved_game_full_name(LPCSTR saved_game_name, string_path& result);
 	static bool saved_game_exist(LPCSTR saved_game_name);
 	static bool valid_saved_game(IReader& stream);
 	static bool valid_saved_game(LPCSTR saved_game_name);
+	struct Payload
+	{
+		std::unique_ptr<u8[]> data;
+		u32 size;
+	};
+	static std::shared_ptr<Payload> read_payload(IReader& stream, bool keep_for_load = false);
+	static void discard_cached_payload();
 	inline const _TIME_ID& game_time() const;
 	inline const _LEVEL_ID& level_id() const;
 	inline LPCSTR level_name() const;

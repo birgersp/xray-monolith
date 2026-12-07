@@ -215,12 +215,9 @@ bool CALifeStorageManager::load(LPCSTR save_name_no_check)
 	unload();
 	reload(m_section);
 
-	u32 source_count = stream->r_u32();
-	void* source_data = xr_malloc(source_count);
-	rtc_decompress(source_data, source_count, stream->pointer(), stream->length() - 3 * sizeof(u32));
+	auto payload = CSavedGameWrapper::read_payload(*stream);
 	FS.r_close(stream);
-	load(source_data, source_count, file_name);
-	xr_free(source_data);
+	load(payload->data.get(), payload->size, file_name);
 
 	groups().on_after_game_load();
 

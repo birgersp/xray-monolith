@@ -1214,18 +1214,6 @@ public:
 			return;
 		}
 
-		if (!CSavedGameWrapper::saved_game_exist(g_last_saved_game))
-		{
-			Msg("! Cannot find saved game %s", g_last_saved_game);
-			return;
-		}
-
-		if (!CSavedGameWrapper::valid_saved_game(g_last_saved_game))
-		{
-			Msg("! Cannot load saved game %s, version mismatch or saved game is corrupted", g_last_saved_game);
-			return;
-		}
-
 		if (!valid_saved_game_name(g_last_saved_game))
 		{
 			Msg("! Cannot load saved game %s, invalid file name", g_last_saved_game);
@@ -1235,8 +1223,21 @@ public:
 		LPSTR command;
 		if (ai().get_alife())
 		{
+			// The load command checks the file and its version before sending M_LOAD_GAME.
 			STRCONCAT(command, "load ", g_last_saved_game);
 			Console->Execute(command);
+			return;
+		}
+
+		if (!CSavedGameWrapper::saved_game_exist(g_last_saved_game))
+		{
+			Msg("! Cannot find saved game %s", g_last_saved_game);
+			return;
+		}
+
+		if (!CSavedGameWrapper::valid_saved_game(g_last_saved_game))
+		{
+			Msg("! Cannot load saved game %s, version mismatch or saved game is corrupted", g_last_saved_game);
 			return;
 		}
 
