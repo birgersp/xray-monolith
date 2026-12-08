@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../xrCore/loading_window_messages.h"
 #include "game_sv_single.h"
 #include "alife_simulator.h"
 #include "xrServer_Objects.h"
@@ -71,6 +72,7 @@ void xrServer::SLS_Clear()
 	u32 mode = net_flags(TRUE,TRUE);
 	while (!entities.empty())
 	{
+		service_loading_window_messages();
 		bool found = false;
 		xrS_entities::const_iterator I = entities.begin();
 		xrS_entities::const_iterator E = entities.end();
