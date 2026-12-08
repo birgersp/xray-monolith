@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "../xrCore/loading_window_messages.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
 #include "xrserver.h"
@@ -48,6 +49,7 @@ void CLevel::remove_objects()
 
 		for (int i = 0; i < 20; ++i)
 		{
+			service_loading_window_messages();
 			snd_Events.clear();
 			psNET_Flags.set(NETFLAG_MINIMIZEUPDATES,FALSE);
 			// ugly hack for checks that update is twice on frame
