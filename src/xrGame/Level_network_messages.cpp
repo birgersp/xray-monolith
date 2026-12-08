@@ -330,7 +330,7 @@ void CLevel::ClientReceive()
 						}
 					}
 				}
-				MakeReconnect();
+				MakeReconnect(m_type == M_LOAD_GAME && IsGameTypeSingle());
 			}
 			break;
 		case M_SAVE_GAME:
