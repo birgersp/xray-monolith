@@ -7,6 +7,7 @@
 #include "alife_time_manager.h"
 #include "object_broker.h"
 #include "gamepersistent.h"
+#include "level.h"
 #include "xrServer.h"
 #include "../xrEngine/x_ray.h"
 #include "../xrEngine/dedicated_server_only.h"
@@ -348,6 +349,11 @@ void game_sv_Single::on_death(CSE_Abstract* e_dest, CSE_Abstract* e_src)
 void game_sv_Single::restart_simulator(LPCSTR saved_game_name)
 {
 	PROF_EVENT("restart_simulator");
+	pApp->LoadTitleInt("", "", "");
+	pApp->LoadBegin();
+	pApp->LoadDraw();
+
+	Level().remove_objects();
 	shared_str& options = *alife().server_command_line();
 
 	delete_data(m_alife_simulator);
@@ -356,10 +362,6 @@ void game_sv_Single::restart_simulator(LPCSTR saved_game_name)
 	xr_strcpy(g_pGamePersistent->m_game_params.m_game_or_spawn, saved_game_name);
 	xr_strcpy(g_pGamePersistent->m_game_params.m_new_or_load, "load");
 
-	pApp->ls_header[0] = '\0';
-	pApp->ls_tip_number[0] = '\0';
-	pApp->ls_tip[0] = '\0';
-	pApp->LoadBegin();
 	m_alife_simulator = xr_new<CALifeSimulator>(&server(), &options);
 	//	g_pGamePersistent->LoadTitle		("st_client_synchronising");
 	g_pGamePersistent->LoadTitle();

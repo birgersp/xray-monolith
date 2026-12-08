@@ -1491,6 +1491,14 @@ void CApplication::OnEvent(EVENT E, u64 P1, u64 P2)
 		ls_tip_number[0] = '\0';
 		ls_tip[0] = '\0';
 
+		// A save on another map reconnects through disconnect before starting the new level.
+		const bool loading_saved_game = P1 != 0 && g_pGameLevel;
+		if (loading_saved_game)
+		{
+			LoadBegin();
+			LoadDraw();
+		}
+
 		if (g_pGameLevel)
 		{
 			Console->Hide();
@@ -1506,6 +1514,8 @@ void CApplication::OnEvent(EVENT E, u64 P1, u64 P2)
 		}
 		R_ASSERT(0 != g_pGamePersistent);
 		g_pGamePersistent->Disconnect();
+		if (loading_saved_game)
+			LoadEnd();
 	}
 	else if (E == eConsole)
 	{
@@ -1605,6 +1615,11 @@ PROTECT_API void CApplication::LoadDraw()
 
 	if (!Device.Begin()) return;
 
+	if (g_pGamePersistent->GameType() == 1 && !xr_strcmp(g_pGamePersistent->m_game_params.m_alife, "alife"))
+		max_load_stage = 17;
+	else
+		max_load_stage = 14;
+
 	if (g_dedicated_server)
 		Console->OnRender();
 	else
@@ -1629,10 +1644,6 @@ void CApplication::LoadStage()
 	phase_timer.Start();
 	//Msg("* phase cmem: %lld K", Memory.mem_usage() / 1024);
 
-	if (g_pGamePersistent->GameType() == 1 && !xr_strcmp(g_pGamePersistent->m_game_params.m_alife, "alife"))
-		max_load_stage = 17;
-	else
-		max_load_stage = 14;
 	LoadDraw();
 }
 
