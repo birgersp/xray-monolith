@@ -953,11 +953,11 @@ struct debug_memory_guard
 };
 #endif
 
-void CLevel::MakeReconnect()
+void CLevel::MakeReconnect(bool loading_saved_game)
 {
 	if (!Engine.Event.Peek("KERNEL:disconnect"))
 	{
-		Engine.Event.Defer("KERNEL:disconnect");
+		Engine.Event.Defer("KERNEL:disconnect", loading_saved_game);
 		char const* server_options = nullptr;
 		char const* client_options = nullptr;
 		if (m_caServerOptions.c_str())
