@@ -36,3 +36,9 @@ python3 try-engine-b.py --variant my-build \
 ```
 
 Replace `--dry-run` with `--play` to set up and launch the variant. Setup backs up the normal appdata and Mod Organizer settings, copies the executable, and gives the variant separate saves. Reusing the same name preserves the variant’s saves. Use a new variant name when testing a different executable. Your usual `stalker-gamma-linux play` command still opens the stock entry.
+
+For regular play with all patches, bring the build tools into your `patched` branch and build it there. A successful build on `patched` publishes `.build/AnomalyDX11-patched.exe`. Use the same command after each build to update the installed executable and keep the saves in `appdata-engine-patched`.
+
+```sh
+python3 try-engine-b.py --variant patched --play
+```

@@ -10,6 +10,10 @@ if [[ ! "$output_name" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]]; then
 fi
 podman_dir="$build_dir/podman"
 image_store="${XDG_DATA_HOME:-$HOME/.local/share}/containers/storage"
+patched_revision=""
+if [[ "$(git -C "$project_dir" symbolic-ref --quiet --short HEAD)" == patched ]]; then
+    patched_revision="$(git -C "$project_dir" rev-parse HEAD)"
+fi
 
 mkdir -p "$build_dir/tmp" "$podman_dir"/{runroot,storage,tmp}
 mkdir -p "$build_dir/msvc/wrappers" "$build_dir/compiler-runtime" "$build_dir/compiler-prefix"
@@ -46,3 +50,13 @@ podman --tmpdir "$podman_dir/tmp" --events-backend=file --cgroup-manager=cgroupf
             "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob3 /DNDEBUG"
         cmake --build ".build/$2" --target AnomalyDX11 --parallel "$1" -- -k 20
     ' _ "${XRCORE_BUILD_JOBS:-12}" "$output_name" 2>&1 | tee "$build_dir/$output_name-build.log"
+
+if [[ -n "$patched_revision" && "$(git -C "$project_dir" symbolic-ref --quiet --short HEAD)" == patched &&
+      "$(git -C "$project_dir" rev-parse HEAD)" == "$patched_revision" ]]; then
+    published="$build_dir/AnomalyDX11-patched.exe"
+    staged="$(mktemp "$build_dir/.AnomalyDX11-patched.XXXXXXXX")"
+    trap 'rm -f -- "$staged"' EXIT
+    install -m 755 "$build_dir/$output_name/AnomalyDX11.exe" "$staged"
+    mv -fT -- "$staged" "$published"
+    printf 'Latest patched build: %s (%s)\n' "$published" "$patched_revision"
+fi

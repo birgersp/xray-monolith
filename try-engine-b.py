@@ -77,7 +77,7 @@ def mo2_config(original, entry, binary, fsgame):
     return original[:section.start(2)] + body[:end] + newline + rows + body[end:] + original[section.end(2):]
 
 
-def setup(root, engine, variant, entry, dry_run, package=None):
+def setup(root, engine, variant, entry, dry_run, package=None, update_existing=False):
     game = root / "anomaly"
     appdata = game / "appdata"
     ini = root / "gamma" / "ModOrganizer.ini"
@@ -120,7 +120,18 @@ def setup(root, engine, variant, entry, dry_run, package=None):
         if fsgame.read_bytes() != filesystem:
             raise ValueError(f"The existing Engine {variant} filesystem config differs from the expected copy.")
         if variant not in ("B", "C") and not filecmp.cmp(engine, binary, shallow=False):
-            raise ValueError(f"Engine {variant} already uses a different executable. Pick another variant name.")
+            if not update_existing:
+                raise ValueError(f"Engine {variant} already uses a different executable. Pick another variant name.")
+            if dry_run:
+                print(f"Dry run. Would update {binary} from {engine}.")
+            else:
+                check_game_closed()
+                with tempfile.TemporaryDirectory(prefix=".engine-patched-", dir=binary.parent) as temp:
+                    staged = Path(temp) / binary.name
+                    shutil.copy2(engine, staged)
+                    check_game_closed()
+                    staged.replace(binary)
+                print(f"Updated {binary} from {engine}.")
         print(f"Engine {variant} is already set up. Keeping its saves in {saves}.", flush=True)
         return
     if test_ini == original_ini:
@@ -176,7 +187,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     project = Path(__file__).resolve().parent
     parser.add_argument("--root", type=Path, default=Path.home() / "Games/stalker-gamma")
-    parser.add_argument("--variant", default="B", help="B, C, or a name for a custom build")
+    parser.add_argument("--variant", default="B", help="B, C, patched, or a name for a custom build")
     parser.add_argument("--engine", type=Path, help="path to the executable for Engine B or a custom build")
     parser.add_argument("--dry-run", action="store_true", help="check paths and show what would change")
     parser.add_argument("--play", action="store_true", help="launch the selected engine after setup")
@@ -186,7 +197,8 @@ def main():
     if args.variant.upper() == "A":
         parser.error("Engine A is launched directly with stalker-gamma-linux play")
     args.variant = args.variant.upper() if args.variant.upper() in ("B", "C") else args.variant.lower()
-    if args.variant not in ("B", "C") and args.engine is None:
+    update_patched = args.variant == "patched" and args.engine is None
+    if args.variant not in ("B", "C") and args.engine is None and not update_patched:
         parser.error("custom variants require --engine")
     target = args.root.expanduser().absolute()
     entry = f"Anomaly (DX11) - Engine {args.variant}"
@@ -196,13 +208,18 @@ def main():
             raise ValueError("Engine C uses the official November MT package.")
         package = project / ".build" / NOVEMBER_BUILD if args.variant == "C" else None
         engine = args.engine or (package / "bin/AnomalyDX11.exe" if package else project / ".build/dx11-msvc/AnomalyDX11.exe")
+        if update_patched:
+            engine = project / ".build/AnomalyDX11-patched.exe"
+            if not engine.is_file():
+                raise ValueError("Build the patched branch with cross-build/build-dx11.sh first.")
         if args.play and not args.dry_run and shutil.which(launch[0]) is None:
             raise ValueError("stalker-gamma-linux was not found on PATH.")
         root = target.resolve()
         lock = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            setup(root, engine.expanduser(), args.variant, entry, args.dry_run, package)
+            setup(root, engine.expanduser(), args.variant, entry, args.dry_run, package,
+                  update_existing=update_patched)
             if args.play and not args.dry_run:
                 check_game_closed()
                 print(f"Launching Engine {args.variant}: {shlex.join(launch)}", flush=True)
