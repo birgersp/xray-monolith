@@ -55,6 +55,13 @@ void CActor::IR_OnKeyboardPress(int cmd)
 		{
 			if ((mstate_wishful & mcLookout) && !IsGameTypeSingle()) return;
 
+			if (IsGameTypeSingle() && g_Alive() && !m_holder)
+			{
+				auto* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
+				if (weapon && weapon->CancelFirstInspection())
+					return;
+			}
+
 			// Tronex: export to allow/prevent weapon fire if returned false
 			::luabind::functor<bool> funct;
 			if (ai().script_engine().functor("_G.CActor_Fire", funct))
