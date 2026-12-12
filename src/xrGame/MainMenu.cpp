@@ -2,6 +2,7 @@
 #include "MainMenu.h"
 #include "UI/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
+#include "ui/UIStatic.h"
 #include "UI3dStatic.h"
 #include "../xrEngine/xr_IOConsole.h"
 #include "../xrEngine/IGame_Level.h"
@@ -307,6 +308,26 @@ bool CMainMenu::ReloadUI()
 	xr_delete(m_startDialog);
 	m_startDialog = smart_cast<CUIDialogWnd*>(dlg);
 	VERIFY(m_startDialog);
+
+	// The scripted menu uses the translated modpack version for its footer.
+	const auto version = CStringTable().translate("ui_st_game_version");
+	if (version.size() && version != "ui_st_game_version")
+	{
+		for (auto* child : m_startDialog->GetChildWndList())
+		{
+			auto* label = child->ui_cast_static();
+			const char* text = label ? label->TextItemControl().GetText() : nullptr;
+			if (!text || std::strncmp(text, version.c_str(), version.size()) != 0 ||
+				(text[version.size()] != '\0' && text[version.size()] != ' '))
+				continue;
+
+			xr_string marked_version = text;
+			marked_version += " birgersp patch";
+			label->SetText(marked_version.c_str());
+			break;
+		}
+	}
+
 	m_startDialog->m_bWorkInPause = true;
 	m_startDialog->ShowDialog(true);
 
