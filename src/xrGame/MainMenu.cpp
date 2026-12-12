@@ -316,14 +316,15 @@ bool CMainMenu::ReloadUI()
 		for (auto* child : m_startDialog->GetChildWndList())
 		{
 			auto* label = child->ui_cast_static();
-			const char* text = label ? label->TextItemControl().GetText() : nullptr;
+			auto* lines = label ? label->TextItemControl() : nullptr;
+			const char* text = lines ? lines->GetText() : nullptr;
 			if (!text || std::strncmp(text, version.c_str(), version.size()) != 0 ||
 				(text[version.size()] != '\0' && text[version.size()] != ' '))
 				continue;
 
 			xr_string marked_version = text;
 			marked_version += " birgersp patch";
-			label->SetText(marked_version.c_str());
+			lines->SetText(marked_version.c_str());
 			break;
 		}
 	}
