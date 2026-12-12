@@ -7,6 +7,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#ifdef XRGAME_EXPORTS
+#include "../xrCore/loading_window_messages.h"
+
+extern ENGINE_API BOOL g_appLoaded;
+#endif
 #include "script_engine.h"
 #include "ai_space.h"
 #include "object_factory.h"
@@ -530,6 +535,11 @@ void CScriptEngine::process_file_if_exists(LPCSTR file_name, bool warn_if_not_ex
 			Msg("* loading script %s", S1);
 		//#endif // MASTER_GOLD
 		m_reload_modules = false;
+#ifdef XRGAME_EXPORTS
+		// Quickload rebuilds the Lua state and starts mod scripts synchronously.
+		if (!g_appLoaded)
+			service_loading_window_messages();
+#endif
 		load_file_into_namespace(S, *file_name ? file_name : "_G");
 	}
 }
