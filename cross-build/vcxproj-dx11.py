@@ -8,7 +8,10 @@ from xml.etree import ElementTree
 
 root = Path(sys.argv[1]).resolve()
 solution_dir = root / "src"
-solution = (solution_dir / "engine-vs2022.sln").read_text()
+solution_file = solution_dir / "engine-vs2026.sln"
+if not solution_file.is_file():
+    solution_file = solution_dir / "engine-vs2022.sln"
+solution = solution_file.read_text()
 output = Path(sys.argv[2])
 output.mkdir(parents=True, exist_ok=True)
 
@@ -63,7 +66,7 @@ def include_dirs(value, project_dir):
                 yield path
 
 
-lines = ["# Generated from engine-vs2022.sln and its project files."]
+lines = [f"# Generated from {solution_file.name} and its project files."]
 libraries = []
 disabled = {"xrCore", "xrRender_R1", "xrRender_R2", "xrRender_R3"}
 for name, relative, guid in re.findall(r'^Project\(".*?"\) = "([^"]+)", "([^"]+\.vcxproj)", "([^"]+)"', solution, re.M):
