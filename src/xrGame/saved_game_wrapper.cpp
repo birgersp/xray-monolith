@@ -215,7 +215,6 @@ CSavedGameWrapper::CSavedGameWrapper(LPCSTR saved_game_name, bool keep_for_load)
 		if (level_known)
 		{
 			F_entity_Destroy(object);
-			xr_free(source_data);
 			return;
 		}
 
