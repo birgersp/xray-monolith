@@ -103,35 +103,8 @@ CScriptIniFile* create_ini_file(LPCSTR ini_string)
 
 // demonized: get modded exes version
 int get_modded_exes_version() {
-	LPSTR month_id[12] =
-	{
-		"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-	};
-
-	LPCSTR build_date = __DATE__;
-
-	int days;
-	int months = 0;
-	int years;
-	string16 month;
-	string256 buffer;
-	xr_strcpy(buffer, build_date);
-	sscanf(buffer, "%s %d %d", month, &days, &years);
-
-	for (int i = 0; i < 12; i++)
-	{
-		if (_stricmp(month_id[i], month))
-			continue;
-
-		months = i;
-		break;
-	}
-
-	months++;
-
-	// Convert the parsed date to the desired integer format
-	int result = years * 10000 + months * 100 + days;
-	return result;
+	// Report the upstream release level to scripts regardless of the local build date.
+	return 20261127;
 }
 
 LPCSTR get_modded_exes_name() {
@@ -143,6 +116,7 @@ LPCSTR get_modded_exes_name() {
 xr_string get_modded_exes_version_string() {
 	std::string s = std::to_string(get_modded_exes_version());
 	s.insert(4, 1, '.').insert(7, 1, '.');
+	s += " birgersp patch";
 	return xr_string(s.c_str());
 }
 
