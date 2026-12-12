@@ -187,7 +187,7 @@ protected:
 	bool connected_to_server;
 	bool deny_m_spawn; // only for debug...
 	bool sended_request_connection_data;
-	void MakeReconnect();
+	void MakeReconnect(bool loading_saved_game = false);
 	LevelMapSyncData map_data;
 	bool synchronize_map_data();
 	bool synchronize_client();
