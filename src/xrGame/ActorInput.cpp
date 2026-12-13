@@ -40,6 +40,50 @@
 
 extern u32 hud_adj_mode;
 
+static bool cancel_first_weapon_inspection(CWeapon& weapon)
+{
+	if (weapon.GetNextState() != CWeapon::eBore)
+		return false;
+
+	constexpr char module[] = "grok_doom_weapons_inspect";
+	auto& scripts = ai().script_engine();
+	if (!scripts.namespace_loaded(module))
+		return false;
+
+	auto* lua = scripts.lua();
+	luabind::object inspection = luabind::get_globals(lua)[module];
+	const auto is_this_weapon = [&weapon](const luabind::object& id)
+	{
+		return id.type() == LUA_TNUMBER && luabind::object_cast<u16>(id) == weapon.ID();
+	};
+	const bool in_bore = weapon.GetState() == CWeapon::eBore;
+	if (in_bore && is_this_weapon(inspection.raw_at("inspect_id")))
+	{
+		luabind::functor<void> end_inspection;
+		if (!scripts.functor("grok_doom_weapons_inspect.unset", end_inspection))
+			return false;
+
+		weapon.StopCurrentAnimWithoutCallback();
+		end_inspection();
+		return true;
+	}
+
+	// The first bore frame can arrive before the mod records an active inspection.
+	if (!is_this_weapon(inspection.raw_at("arm_id")))
+		return false;
+
+	luabind::object cleared_id(lua);
+	lua_pushnil(lua);
+	cleared_id.set();
+	inspection["arm_id"] = cleared_id;
+	if (is_this_weapon(inspection.raw_at("flag_weapon_id")))
+		inspection["flag_weapon_id"] = cleared_id;
+	if (in_bore)
+		weapon.StopCurrentAnimWithoutCallback();
+	weapon.SwitchState(CWeapon::eIdle);
+	return true;
+}
+
 void CActor::IR_OnKeyboardPress(int cmd)
 {
 	if (hud_adj_mode && pInput->iGetAsyncKeyState(DIK_LSHIFT)) return;
@@ -54,6 +98,13 @@ void CActor::IR_OnKeyboardPress(int cmd)
 	case kWPN_FIRE:
 		{
 			if ((mstate_wishful & mcLookout) && !IsGameTypeSingle()) return;
+
+			if (IsGameTypeSingle() && g_Alive() && !m_holder)
+			{
+				auto* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
+				if (weapon && cancel_first_weapon_inspection(*weapon))
+					return;
+			}
 
 			// Tronex: export to allow/prevent weapon fire if returned false
 			::luabind::functor<bool> funct;
