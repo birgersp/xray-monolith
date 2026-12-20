@@ -163,6 +163,10 @@ class CUIMiniMap : public CUICustomMap
 {
 	typedef CUICustomMap inherited;
 
+	// Wild Territory and Bar share a coordinate system. Only the HUD joins them.
+	ui_shader m_barShader;
+	float m_barStart = 1.f; // horizontal fraction where Bar starts, 1 for a single tile
+
 public:
 	CUIMiniMap();
 	virtual ~CUIMiniMap();

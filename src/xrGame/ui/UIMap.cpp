@@ -656,7 +656,33 @@ CUIMiniMap::~CUIMiniMap()
 void CUIMiniMap::Init_internal(const shared_str& name, CInifile& pLtx, const shared_str& sect_name, LPCSTR sh_name)
 {
 	inherited::Init_internal(name, pLtx, sect_name, sh_name);
-	//CUIStatic::SetTextureColor(0x7fffffff);
+	m_barStart = 1.f;
+	if (name != "l06_rostok" || sect_name != "level_map")
+		return;
+
+	// The Bar entrance lands about 31 m east of Wild Territory's map. Extend
+	// the HUD bounds before SetupCurrentMap sizes the window and places spots.
+	string_path path;
+	if (!FS.exist(path, "$game_levels$", "l05_bar\\level.ltx"))
+		return;
+	CInifile bar(path);
+	if (!bar.line_exist("level_map", "bound_rect") || !bar.line_exist("level_map", "texture"))
+		return;
+
+	const Fvector4 bounds = bar.r_fvector4("level_map", "bound_rect");
+	if (!fsimilar(bounds.x, BoundRect().x2) || !fsimilar(bounds.y, BoundRect().y1) ||
+		!fsimilar(bounds.w, BoundRect().y2) || bounds.z <= bounds.x)
+		return;
+
+	LPCSTR texture = bar.r_string("level_map", "texture");
+	if (!texture || !*texture || !FS.exist(path, "$game_textures$", texture, ".dds"))
+		return;
+	m_barShader->create(sh_name, texture);
+	if (!m_barShader->inited())
+		return;
+
+	m_barStart = BoundRect().width() / (bounds.z - BoundRect().x1);
+	m_BoundRect_.x2 = bounds.z;
 }
 
 void CUIMiniMap::UpdateSpots()
@@ -667,73 +693,99 @@ void CUIMiniMap::UpdateSpots()
 		(*it).location->UpdateMiniMap(this);
 }
 
+static void DrawMinimapPolygon(const ui_shader& shader, const sPoly2D& polygon, u32 color)
+{
+	UIRender->SetShader(*shader);
+	UIRender->StartPrimitive(3 * (polygon.size() - 2), IUIRender::ptTriList, UI().m_currentPointType);
+	auto push = [color](const S2DVert& v)
+	{
+		UIRender->PushPoint(v.pt.x, v.pt.y, 0, color, v.uv.x, v.uv.y);
+	};
+	for (u32 i = 2; i < polygon.size(); ++i)
+	{
+		push(polygon[0]);
+		push(polygon[i]);
+		push(polygon[i - 1]);
+	}
+	UIRender->FlushPrimitive();
+}
+
 void CUIMiniMap::Draw()
 {
-	if (!IsRounded())
+	const bool joined = m_barStart < 1.f;
+	if (!IsRounded() && !joined)
 	{
 		inherited::Draw();
 		return;
 	}
 
-	u32 segments_count = 20;
-
-	UIRender->SetShader(*m_UIStaticItem.GetShader());
-	UIRender->StartPrimitive(segments_count * 3, IUIRender::ptTriList, UI().m_currentPointType);
-
-	u32 color = m_UIStaticItem.GetTextureColor();
-	float angle = GetHeading();
-
-
-	float kx = UI().get_current_kx();
-
-	// clip poly
-	sPoly2D S;
-	S.resize(segments_count);
-	float segment_ang = PI_MUL_2 / segments_count;
-	float pt_radius = WorkingArea().width() / 2.0f;
+	const float kx = UI().get_current_kx();
+	const Fvector2 pivot = m_UIStaticItem.GetHeadingPivot();
 	Fvector2 center;
 	WorkingArea().getcenter(center);
 
-	float tt_radius = pt_radius / GetWidth();
-	float k_tt_height = GetWidth() / GetHeight();
-
-	Fvector2 tt_offset;
-	tt_offset.set(m_UIStaticItem.vHeadingPivot);
-	tt_offset.x /= GetWidth();
-	tt_offset.y /= GetHeight();
-
-	Fvector2 m_scale_;
-	m_scale_.set(float(Device.dwWidth) / UI_BASE_WIDTH, float(Device.dwHeight) / UI_BASE_HEIGHT);
-
-	for (u32 idx = 0; idx < segments_count; ++idx)
+	// Build the visible area relative to the camera, before rotating the map.
+	sPoly2D view;
+	if (IsRounded())
 	{
-		float cosPT = _cos(segment_ang * idx + angle);
-		float sinPT = _sin(segment_ang * idx + angle);
-
-		float cosTX = _cos(segment_ang * idx);
-		float sinTX = _sin(segment_ang * idx);
-
-		S[idx].pt.set(pt_radius * cosPT * kx, -pt_radius * sinPT);
-		S[idx].uv.set(tt_radius * cosTX, -tt_radius * sinTX * k_tt_height);
-		S[idx].uv.add(tt_offset);
-		S[idx].pt.add(center);
-
-		S[idx].pt.x *= m_scale_.x;
-		S[idx].pt.y *= m_scale_.y;
+		const float radius = WorkingArea().width() * 0.5f;
+		constexpr u32 segments = 20;
+		for (u32 i = 0; i < segments; ++i)
+		{
+			const float angle = PI_MUL_2 * i / segments;
+			view.push_back(S2DVert(radius * _cos(angle), -radius * _sin(angle), 0.f, 0.f));
+		}
+	}
+	else
+	{
+		// Cover the frame through a full turn, then use the usual square HUD scissor.
+		UI().PushScissor(WorkingArea());
+		const float w = WorkingArea().width() / kx;
+		const float h = WorkingArea().height();
+		const float r = 0.5f * _sqrt(w * w + h * h);
+		view.push_back(S2DVert(-r, -r, 0.f, 0.f));
+		view.push_back(S2DVert(-r,  r, 0.f, 0.f));
+		view.push_back(S2DVert( r,  r, 0.f, 0.f));
+		view.push_back(S2DVert( r, -r, 0.f, 0.f));
 	}
 
-	for (u32 idx = 0; idx < segments_count - 2; ++idx)
+	const float cosH = _cos(GetHeading());
+	const float sinH = _sin(GetHeading());
+	const Fvector2 origin = Fvector2().set(0.f, 0.f);
+	const Fvector2 scale = Fvector2().set(Device.dwWidth / UI_BASE_WIDTH, Device.dwHeight / UI_BASE_HEIGHT);
+	auto drawTile = [&](const ui_shader& shader, float left, float right)
 	{
-		UIRender->PushPoint(S[0 + 0].pt.x, S[0 + 0].pt.y, 0, color, S[0 + 0].uv.x, S[0 + 0].uv.y);
-		UIRender->PushPoint(S[idx + 2].pt.x, S[idx + 2].pt.y, 0, color, S[idx + 2].uv.x, S[idx + 2].uv.y);
-		UIRender->PushPoint(S[idx + 1].pt.x, S[idx + 1].pt.y, 0, color, S[idx + 1].uv.x, S[idx + 1].uv.y);
-	}
+		sPoly2D* polygon = &view;
+		sPoly2D source, scratch;
+		if (joined)
+		{
+			// ClipPoly modifies its input. Clip each copy to the same seam in map space.
+			source.assign(view.begin(), view.size());
+			C2DFrustum clip;
+			clip.CreateFromRect(Frect().set(left, -pivot.y, right, GetHeight() - pivot.y));
+			polygon = clip.ClipPoly(source, scratch);
+			if (!polygon)
+				return;
+		}
 
-	UIRender->FlushPrimitive();
+		for (S2DVert& v : *polygon)
+		{
+			v.uv.set((v.pt.x - left) / (right - left), (v.pt.y + pivot.y) / GetHeight());
+			v.rotate_pt(origin, cosH, sinH, kx);
+			v.pt.add(center);
+			v.pt.mul(scale);
+		}
+		DrawMinimapPolygon(shader, *polygon, GetTextureColor());
+	};
 
+	const float seam = GetWidth() * m_barStart - pivot.x;
+	drawTile(GetShader(), -pivot.x, seam);
+	if (joined)
+		drawTile(m_barShader, seam, GetWidth() - pivot.x);
 
-	//------------
-	CUIWindow::Draw(); //draw childs
+	CUIWindow::Draw();
+	if (!IsRounded())
+		UI().PopScissor();
 }
 
 bool CUIMiniMap::GetPointerTo(const Fvector2& src, float item_radius, Fvector2& pos, float& heading)
