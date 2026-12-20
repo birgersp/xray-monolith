@@ -169,11 +169,10 @@ void CUIZoneMap::Update()
 		m_Counter_text.SetText(text_str);
 	}
 
-	UpdateRadar(Device.vCameraPosition);
-
 	float h, p;
 	Device.vCameraDirection.getHP(h, p);
 	SetHeading(-h);
+	UpdateRadar(Device.vCameraPosition);
 
 	m_clock_wnd->TextItemControl()->SetText(
 		InventoryUtilities::GetGameTimeAsString(InventoryUtilities::etpTimeToMinutes).c_str());
@@ -188,9 +187,10 @@ void CUIZoneMap::SetHeading(float angle)
 
 void CUIZoneMap::UpdateRadar(Fvector pos)
 {
+	// Updating the frame places the markers using the current map pivot.
+	m_activeMap->SetActivePoint(pos);
 	m_clipFrame.Update();
 	m_background.Update();
-	m_activeMap->SetActivePoint(pos);
 }
 
 bool CUIZoneMap::ZoomIn()
