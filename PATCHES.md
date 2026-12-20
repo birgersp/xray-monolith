@@ -10,6 +10,7 @@ The current base is Modded Exes MT-TEST 2026.11.27, upstream `707ca76`. Each pat
 | `patch/cancel-item-animations` | `4356174` | A Fire press cancels an active FDDA consumable animation, including smoking. A second press can fire. Canceling after consumption keeps the item consumed. | Canceling a cigarette with Fire and checking item consumption still need an in-game test. |
 | `patch/cancel-weapon-inspection` | `b25c425` | A Fire press ends GAMMA 0.9.5.1’s first-time weapon inspection without firing. It handles the active inspection and a just-requested inspection in the weapon’s bore state. The next Fire press can shoot. Audio that already started can finish. | Test Fire during first-time inspection, then press Fire again after the weapon returns to idle. |
 | `patch/show-quickload-screen-early` | `b0a284f` | Draws the loading screen before clearing the current level on a same-level or cross-level quickload. | Verify that the screen replaces the gameplay image before teardown after pressing F9. |
+| `patch/wild-territory-minimap` | `dd2cdb4` | Joins the Wild Territory and Rostok map textures on the Wild Territory HUD. The HUD updates its centre and heading before placing markers. | Geometry checked separately. In-game test pending. Enter from Rostok with a tracked task, turn in place, then walk west across the map boundary. Check that the terrain stays visible and the arrow stays on the rim. |
 | `patch/birgersp-version` | `9dc9a4c`, `4bf67b0`, `790baf0` | Reports the November upstream release number to scripts and appends `birgersp patch` to the engine log and GAMMA’s main-menu version label. | The November startup log confirms the engine suffix. The menu label still needs a visual check. |
 
 ## Current engine compatibility
@@ -17,6 +18,7 @@ The current base is Modded Exes MT-TEST 2026.11.27, upstream `707ca76`. Each pat
 - Upstream save metadata can identify the saved level without looking up the spawn file. The save-load patch keeps this fast path and reuses the decoded save across the preview and actual load.
 - Upstream’s `g_loading_screen_early` option selects destination artwork for zone transitions. The early F9 patch still supplies the draw before the current level is cleared.
 - GAMMA 0.9.5.1 tracks weapon inspection by weapon ID and bore state. The replacement patch uses that state and the mod’s `unset()` function.
+- The Rostok entrance places the player at X = 31.43 m. The Wild Territory map (`l06_rostok`) ends at X = 0. The HUD uses the Rostok map (`l05_bar`) east of that line when the two maps share an edge and have the same north and south bounds. The PDA, saves and entry coordinates stay unchanged.
 
 ## Upstream issues
 
